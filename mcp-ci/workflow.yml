@@ -1,0 +1,32 @@
+name: MCP CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  mcp-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Start MCP server
+        run: |
+          DEMO_API_KEY=ci_test_key node src/server.js &
+          for i in $(seq 1 20); do
+            curl -sf http://127.0.0.1:8787/health && break
+            sleep 0.25
+          done
+
+      - name: Run mcp-ci (smoke + lint + budget)
+        run: |
+          node mcp-ci/mcp-ci.mjs http://127.0.0.1:8787/mcp \
+            --token ci_test_key \
+            --strict \
+            --max-tokens 2000 \
+            --max-session-tokens 40000 \
+            --github-annotations

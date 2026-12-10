@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MCP Schema &amp; Token Budget Checker — Zero-Install Browser Tool</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel-2: #182032;
+    --border: #253047;
+    --text: #e6edf7;
+    --muted: #8fa0be;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 56px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 12px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+  }
+  h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  }
+  .badge.pass { border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.12); color: #86efac; }
+  .badge.fail { border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.12); color: #fca5a5; }
+  .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  }
+  .card + .card { margin-top: 14px; }
+  .card-h {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .card-h h2 { margin: 0; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 11px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: #fff; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  textarea, input[type="number"] {
+    width: 100%; background: #090d14; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 0.82rem;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+  textarea#jsonInput { min-height: 310px; resize: vertical; }
+  textarea#instrInput { min-height: 64px; resize: vertical; }
+  .controls {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px;
+  }
+  @media (max-width: 540px) { .controls { grid-template-columns: repeat(2, 1fr); } }
+  .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem;
+    color: var(--text); margin-top: 12px; cursor: pointer;
+  }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  }
+  .kpi .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .v { font-size: 1.25rem; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+  .kpi .s { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+  .v.pass { color: var(--green); }
+  .v.fail { color: var(--red); }
+  .tool-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .tool-row:last-child { border-bottom: 0; }
+  .tool-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-family: var(--mono); font-size: 0.85rem; }
+  .tool-name { font-weight: 700; color: #fff; }
+  .tool-meta { color: var(--muted); font-size: 0.78rem; }
+  .bar-track {
+    height: 8px; background: #090d14; border-radius: 999px; overflow: hidden;
+    display: flex; margin: 6px 0 4px; border: 1px solid var(--border);
+  }
+  .bar-desc { background: var(--accent); }
+  .bar-schema { background: var(--purple); }
+  .bar-other { background: #475569; }
+  .legend { display: flex; gap: 14px; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .issue {
+    display: flex; gap: 8px; align-items: flex-start; padding: 7px 9px; border-radius: 8px;
+    font-size: 0.83rem; margin-bottom: 6px; background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .tag {
+    font-family: var(--mono); font-size: 0.7rem; font-weight: 700; padding: 2px 6px;
+    border-radius: 5px; flex-shrink: 0; margin-top: 1px;
+  }
+  .tag.error { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .tag.warn { background: rgba(245,158,11,.2); color: #fcd34d; }
+  .tag.info { background: rgba(56,189,248,.18); color: #7dd3fc; }
+  .empty { color: var(--muted); font-size: 0.85rem; padding: 6px 0; }
+  .error-box {
+    background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4); color: #fecaca;
+    padding: 12px; border-radius: 10px; font-family: var(--mono); font-size: 0.83rem;
+  }
+  .cta {
+    margin-top: 22px; background: linear-gradient(135deg, #131c31, #19243d);
+    border: 1px solid #2e4066; border-radius: 12px; padding: 16px 18px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .cta p { margin: 4px 0 0; color: var(--muted); font-size: 0.86rem; }
+  .toast { font-size: 0.78rem; color: #86efac; margin-left: 6px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 0.82rem; color: var(--muted); user-select: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>MCP Schema &amp; Token Budget Checker</h1>
+      <div class="sub">100% client-side, zero-install parity with <code>mcp-lint</code> v1.3 (13 checks) + <code>mcp-budget</code> v1.2 (+10% worst-case margin). Nothing leaves your browser.</div>
+    </div>
+    <span id="statusBadge" class="badge">Ready</span>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="card-h">
+          <h2>1. Paste <code>tools/list</code> JSON</h2>
+          <div class="btn-row">
+            <button id="btnBloated" type="button">Load Bloated Example</button>
+            <button id="btnClean" type="button">Load Clean (LaunchKit)</button>
+            <button id="btnClear" type="button">Clear</button>
+          </div>
+        </div>
+        <textarea id="jsonInput" spellcheck="false" placeholder='Paste a JSON-RPC tools/list response, { "tools": [...] }, or a plain tools array...'></textarea>
+
+        <details>
+          <summary>Optional: <code>initialize.result.instructions</code> &amp; sample <code>tools/call</code> responses</summary>
+          <div class="field" style="margin-top:8px">
+            <label for="instrInput">Server instructions (counted on every turn)</label>
+            <textarea id="instrInput" spellcheck="false" placeholder="Optional server instructions string (or include &quot;instructions&quot; in the JSON above)"></textarea>
+          </div>
+        </details>
+
+        <div class="controls">
+          <div class="field"><label for="maxTokens">Max server tok/turn</label><input id="maxTokens" type="number" value="2000" min="1" /></div>
+          <div class="field"><label for="maxToolTokens">Max per-tool tok</label><input id="maxToolTokens" type="number" value="300" min="1" /></div>
+          <div class="field"><label for="maxRespTokens">Max response tok</label><input id="maxRespTokens" type="number" value="1500" min="1" /></div>
+          <div class="field"><label for="marginPct">Safety margin (%)</label><input id="marginPct" type="number" value="10" min="0" max="100" /></div>
+          <div class="field"><label for="turns">Session turns</label><input id="turns" type="number" value="20" min="1" /></div>
+          <div class="field"><label for="pricePerM">Input $/1M tok</label><input id="pricePerM" type="number" value="3" min="0" step="0.5" /></div>
+        </div>
+        <label class="toggle"><input id="strictMode" type="checkbox" /> <span><code>--strict</code> mode (fail on lint warnings, e.g. missing annotations or write-verb <code>readOnlyHint: true</code>)</span></label>
+      </div>
+    </div>
+
+    <div>
+      <div id="parseError" class="error-box" style="display:none; margin-bottom:14px"></div>
+
+      <div class="card">
+        <div class="card-h">
+          <h2>2. Verdict &amp; Context Footprint</h2>
+          <div class="btn-row">
+            <button id="btnCopyMd" class="primary" type="button">Copy PR Markdown</button>
+            <button id="btnCopyCi" type="button">Copy CI Command</button>
+            <span id="copyToast" class="toast"></span>
+          </div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="k">Overall Verdict</div><div id="kpiVerdict" class="v">-</div><div id="kpiVerdictSub" class="s"></div></div>
+          <div class="kpi"><div class="k">Schema Lint (13 rules)</div><div id="kpiLint" class="v">-</div><div id="kpiLintSub" class="s"></div></div>
+          <div class="kpi"><div class="k">Per-Turn Footprint</div><div id="kpiTurn" class="v">-</div><div id="kpiTurnSub" class="s"></div></div>
+          <div class="kpi"><div class="k">Session Projection</div><div id="kpiSession" class="v">-</div><div id="kpiSessionSub" class="s"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>3. Issues &amp; Budget Failures</h2></div>
+        <div id="issuesList" class="empty">Paste JSON to run checks.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>4. Per-Tool Token Breakdown</h2></div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--accent)"></i>Description</span>
+          <span><i class="dot" style="background:var(--purple)"></i>inputSchema</span>
+          <span><i class="dot" style="background:#475569"></i>Name / annotations</span>
+        </div>
+        <div id="toolsBreakdown" class="empty">No tools loaded.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta">
+    <div>
+      <strong>Shipping a paid or production MCP server?</strong>
+      <p><strong>MCP LaunchKit v1.2.0</strong> bundles Streamable HTTP, bearer API keys, Stripe billing, rate limiting, and this full <code>mcp-ci</code> suite pre-wired in GitHub Actions (~138 tok/turn, 0 warnings). Need a custom MCP server or audit in 48h? Email <a href="mailto:fieldnotestudio27@gmail.com">fieldnotestudio27@gmail.com</a> ($149–$250).</p>
+    </div>
+    <div class="btn-row">
+      <a href="https://fieldnote45.gumroad.com/l/jxzzow/MCPCI" target="_blank" rel="noopener"><button class="primary" type="button">Get MCP LaunchKit (30% off — MCPCI)</button></a>
+    </div>
+  </div>
+</div>
+
+<script id="mcp-checker-engine">
+(function (root) {
+  const CHARS_PER_TOKEN = 3.7;
+  const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+  const JSON_TYPES = new Set(["string", "number", "integer", "boolean", "object", "array", "null"]);
+  const HINTS = ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"];
+  const MUTATING_VERB_RE = /^(create|add|insert|update|edit|patch|set|put|write|delete|remove|drop|destroy|purge|void|cancel|refund|charge|send|post|publish|deploy|reset|revoke|archive|transfer|approve|reject)(_|-|[A-Z])/;
+
+  const words = (d) => new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const jaccard = (a, b) => {
+    let n = 0;
+    for (const w of a) if (b.has(w)) n++;
+    return n / (a.size + b.size - n || 1);
+  };
+  const estimateTokens = (v) => Math.ceil(JSON.stringify(v ?? "").length / CHARS_PER_TOKEN);
+  const worstCase = (tokens, margin) => Math.ceil(tokens * (1 + margin));
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  function schemaDepth(node, depth = 0) {
+    if (!node || typeof node !== "object") return depth;
+    let max = depth;
+    if (node.properties && typeof node.properties === "object") {
+      for (const p of Object.values(node.properties)) max = Math.max(max, schemaDepth(p, depth + 1));
+    }
+    if (node.items && typeof node.items === "object") max = Math.max(max, schemaDepth(node.items, depth + 1));
+    for (const k of ["anyOf", "oneOf", "allOf"]) {
+      if (Array.isArray(node[k])) for (const sub of node[k]) max = Math.max(max, schemaDepth(sub, depth + 1));
+    }
+    return max;
+  }
+
+  function lintTools(tools) {
+    const issues = [];
+    const add = (level, tool, msg) => issues.push({ level, tool, msg });
+    if (!Array.isArray(tools)) return [{ level: "error", tool: "-", msg: "Expected an array of tools (or a tools/list result)" }];
+    if (tools.length === 0) add("warn", "-", "Server exposes zero tools");
+
+    const seen = new Set();
+    const descs = [];
+    for (const [i, t] of tools.entries()) {
+      const name = typeof t?.name === "string" ? t.name : `#${i}`;
+      if (!NAME_RE.test(t?.name ?? "")) add("error", name, "name must match ^[a-zA-Z0-9_-]{1,64}$");
+      if (seen.has(name)) add("error", name, "duplicate tool name");
+      seen.add(name);
+
+      const desc = typeof t?.description === "string" ? t.description.trim() : "";
+      if (desc.length < 20) add("warn", name, "description under 20 chars; models pick tools by description");
+      if (desc) {
+        const w = words(desc);
+        for (const [other, ow] of descs) {
+          if (jaccard(w, ow) >= 0.75) add("warn", name, `description is near-identical to "${other}"; the model can't tell them apart`);
+        }
+        descs.push([name, w]);
+      }
+
+      const a = t?.annotations;
+      if (!a || !HINTS.some((h) => typeof a[h] === "boolean")) {
+        add("warn", name, "no annotations (readOnlyHint/destructiveHint); clients can't tell if it changes the world");
+      } else {
+        for (const h of HINTS) if (h in a && typeof a[h] !== "boolean") add("error", name, `annotations.${h} must be a boolean`);
+        if (a.readOnlyHint === true && a.destructiveHint === true) add("error", name, "annotations: readOnlyHint and destructiveHint are both true");
+        else if (a.readOnlyHint === true && ("destructiveHint" in a || "idempotentHint" in a)) add("warn", name, "annotations: destructiveHint/idempotentHint are ignored when readOnlyHint is true");
+        if (a.readOnlyHint === true && MUTATING_VERB_RE.test(name)) add("warn", name, `annotations: readOnlyHint is true, but name "${name}" suggests a write/mutating action`);
+        if (a.readOnlyHint !== true && !("destructiveHint" in a)) add("warn", name, "annotations: write tool without destructiveHint; the spec default is destructiveHint: true");
+      }
+
+      const s = t?.inputSchema;
+      if (!s || typeof s !== "object") { add("error", name, "missing inputSchema"); continue; }
+      if (s.type !== "object") add("error", name, 'inputSchema.type must be "object"');
+      const props = s.properties && typeof s.properties === "object" ? s.properties : {};
+      for (const r of Array.isArray(s.required) ? s.required : []) {
+        if (!(r in props)) add("error", name, `required field "${r}" is not in properties`);
+      }
+      if (s.required !== undefined && !Array.isArray(s.required)) add("error", name, "inputSchema.required must be an array");
+      for (const [key, p] of Object.entries(props)) {
+        const types = [].concat(p?.type ?? []);
+        if (types.length === 0 && !p?.enum && !p?.anyOf && !p?.oneOf && !p?.$ref) add("warn", name, `property "${key}" has no type`);
+        for (const ty of types) if (!JSON_TYPES.has(ty)) add("error", name, `property "${key}" has invalid type "${ty}"`);
+        if (!p?.description) add("warn", name, `property "${key}" has no description`);
+        if (Array.isArray(p?.enum) && p.enum.length === 0) add("error", name, `property "${key}" has an empty enum`);
+        if (types.includes("array") && !p?.items) add("warn", name, `array property "${key}" has no items schema`);
+      }
+    }
+    return issues;
+  }
+
+  function analyzeBudget(tools, opts = {}) {
+    const maxTokens = opts.maxTokens ?? 2000;
+    const maxToolTokens = opts.maxToolTokens ?? 300;
+    const maxResponseTokens = opts.maxResponseTokens ?? 1500;
+    const turns = opts.turns ?? 20;
+    const pricePerM = opts.pricePerM ?? 3.0;
+    const margin = opts.margin ?? 0.1;
+    const maxSessionTokens = opts.maxSessionTokens ?? null;
+    const instructions = typeof opts.instructions === "string" ? opts.instructions : "";
+    const rawResponses = Array.isArray(opts.responses) ? opts.responses : [];
+    if (!Array.isArray(tools)) throw new Error("Expected an array of tools (or a tools/list result)");
+
+    const analyzed = tools.map((t, i) => {
+      const name = typeof t?.name === "string" ? t.name : `#${i}`;
+      const tokens = estimateTokens(t);
+      const desc = typeof t?.description === "string" ? t.description : "";
+      const descTokens = estimateTokens(desc);
+      const schemaTokens = estimateTokens(t?.inputSchema ?? {});
+      const worst = worstCase(tokens, margin);
+      const findings = [];
+
+      if (worst > maxToolTokens) {
+        findings.push(`tool uses ~${tokens} tokens (worst case ~${worst} at +${Math.round(margin * 100)}%, limit ${maxToolTokens})`);
+        if (schemaTokens > descTokens && schemaTokens / tokens >= 0.5) {
+          findings.push(`inputSchema is ${Math.round((schemaTokens / tokens) * 100)}% of this tool; trimming the description alone will not fix it`);
+        }
+      }
+      if (desc.length > 300) findings.push(`description is ${desc.length} chars; trim to 1-2 sentences`);
+      const depth = schemaDepth(t?.inputSchema, 0);
+      if (depth > 4) findings.push(`inputSchema nesting depth is ${depth}; flatten nested objects`);
+
+      const props = t?.inputSchema?.properties && typeof t.inputSchema.properties === "object" ? t.inputSchema.properties : {};
+      for (const [key, p] of Object.entries(props)) {
+        if (Array.isArray(p?.enum) && p.enum.length > 20) {
+          findings.push(`property "${key}" has ${p.enum.length}-item enum; validate server-side or fetch dynamically`);
+        }
+        if (typeof p?.title === "string" && norm(p.title) === norm(key)) {
+          findings.push(`property "${key}" has redundant title "${p.title}"`);
+        }
+      }
+      return { name, tokens, worstCaseTokens: worst, descTokens, schemaTokens, findings };
+    });
+
+    analyzed.sort((a, b) => b.tokens - a.tokens);
+    const toolTokens = analyzed.reduce((s, t) => s + t.tokens, 0);
+    const instructionsTokens = instructions ? estimateTokens(instructions) : 0;
+    const totalTokens = toolTokens + instructionsTokens;
+    const sessionTokens = totalTokens * turns;
+    const costPer1kSessions = Number(((sessionTokens * 1000 / 1_000_000) * pricePerM).toFixed(2));
+    const worstCaseTotalTokens = worstCase(totalTokens, margin);
+    const worstCaseSessionTokens = worstCaseTotalTokens * turns;
+    const responses = rawResponses.map((r) => {
+      const tokens = estimateTokens(r.content ?? r);
+      const worst = worstCase(tokens, margin);
+      return { name: r.name ?? "tool", tokens, worstCaseTokens: worst, overBudget: worst > maxResponseTokens };
+    }).sort((a, b) => b.tokens - a.tokens);
+
+    const failures = [];
+    if (worstCaseTotalTokens > maxTokens) failures.push(`server total ~${totalTokens} tokens/turn${instructionsTokens ? ` (tools ~${toolTokens} + instructions ~${instructionsTokens})` : ""} (worst case ~${worstCaseTotalTokens}) exceeds --max-tokens ${maxTokens}`);
+    if (maxSessionTokens != null && worstCaseSessionTokens > maxSessionTokens) failures.push(`${turns}-turn session worst case ~${worstCaseSessionTokens} tokens exceeds --max-session-tokens ${maxSessionTokens}`);
+    for (const r of responses) {
+      if (r.overBudget) failures.push(`tools/call "${r.name}" response is ~${r.tokens} tokens (worst case ~${r.worstCaseTokens}) — exceeds --max-response-tokens ${maxResponseTokens}`);
+    }
+    const findingCount = analyzed.reduce((s, t) => s + t.findings.length, 0);
+    const overBudget = failures.length > 0;
+
+    return { toolCount: analyzed.length, toolTokens, instructionsTokens, totalTokens, worstCaseTotalTokens, margin, maxTokens, maxResponseTokens, maxSessionTokens, turns, pricePerM, sessionTokens, worstCaseSessionTokens, costPer1kSessions, findingCount, responses, failures, overBudget, tools: analyzed };
+  }
+
+  function parseInput(rawText, extraInstructions = "") {
+    const data = JSON.parse(rawText);
+    const tools = Array.isArray(data) ? data : (data?.result?.tools ?? data?.tools);
+    if (!Array.isArray(tools)) throw new Error('Could not find a tools array (expected [...], { "tools": [...] }, or JSON-RPC { "result": { "tools": [...] } })');
+    const instructions = extraInstructions.trim() || (typeof data?.instructions === "string" ? data.instructions : (typeof data?.result?.instructions === "string" ? data.result.instructions : ""));
+    const responses = Array.isArray(data?.responses) ? data.responses : [];
+    return { tools, instructions, responses };
+  }
+
+  function evaluate(rawText, opts = {}) {
+    const { tools, instructions, responses } = parseInput(rawText, opts.instructions || "");
+    const issues = lintTools(tools);
+    const errors = issues.filter((i) => i.level === "error").length;
+    const warnings = issues.length - errors;
+    const lintFailed = errors > 0 || (!!opts.strict && warnings > 0);
+    const budget = analyzeBudget(tools, { ...opts, instructions, responses });
+    const ok = !lintFailed && !budget.overBudget;
+    return { ok, lint: { failed: lintFailed, errors, warnings, issues }, budget };
+  }
+
+  function formatMarkdown(res) {
+    const lines = [
+      `### MCP Schema & Token Budget Check — ${res.ok ? "PASS" : "FAIL"}`,
+      "",
+      `- **Lint (13 rules):** ${res.lint.errors} error(s), ${res.lint.warnings} warning(s)`,
+      `- **Context footprint:** ~${res.budget.totalTokens} tok/turn (worst case ~${res.budget.worstCaseTotalTokens} at +${Math.round(res.budget.margin * 100)}%, limit ${res.budget.maxTokens})`,
+      `- **${res.budget.turns}-turn session:** ~${res.budget.sessionTokens.toLocaleString()} tok (~$${res.budget.costPer1kSessions.toFixed(2)} / 1k sessions at $${res.budget.pricePerM}/1M)`,
+      "",
+      "| Tool | Tokens | Worst | Desc | Schema |",
+      "|---|---:|---:|---:|---:|",
+      ...res.budget.tools.map((t) => `| \`${t.name}\` | ~${t.tokens} | ~${t.worstCaseTokens} | ~${t.descTokens} | ~${t.schemaTokens} |`),
+    ];
+    if (res.lint.issues.length || res.budget.failures.length) {
+      lines.push("", "**Findings:**");
+      for (const i of res.lint.issues) lines.push(`- [${i.level.toUpperCase()}] \`${i.tool}\`: ${i.msg}`);
+      for (const f of res.budget.failures) lines.push(`- [BUDGET] ${f}`);
+    }
+    return lines.join("\n");
+  }
+
+  root.McpChecker = { CHARS_PER_TOKEN, estimateTokens, worstCase, lintTools, analyzeBudget, parseInput, evaluate, formatMarkdown };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script>
+const PRESETS = {
+  bloated: {
+    instructions: "Use these tools to manage customer invoices and refunds. Always verify currency codes before calling refund_invoice.",
+    tools: [
+      {
+        name: "refund_invoice",
+        description: "Issues a full or partial refund for an existing customer invoice in Stripe and updates the ledger.",
+        annotations: { readOnlyHint: true, openWorldHint: true },
+        inputSchema: {
+          type: "object",
+          properties: {
+            invoice_id: { type: "string", title: "Invoice ID", description: "Stripe invoice identifier" },
+            currency: {
+              type: "string",
+              title: "Currency",
+              description: "ISO currency code",
+              enum: ["USD","EUR","GBP","CAD","AUD","NZD","JPY","CHF","SEK","NOK","DKK","SGD","HKD","MYR","INR","BRL","MXN","PLN","CZK","ZAR","AED","SAR","KRW","TWD","THB"]
+            },
+            reason: { type: "string" }
+          },
+          required: ["invoice_id", "customer_id"]
+        }
+      },
+      {
+        name: "search_invoices",
+        description: "Search customer invoices by status, date range, or customer identifier and return matching invoice summaries.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            filter: {
+              type: "object",
+              description: "Nested search filter",
+              properties: {
+                customer: {
+                  type: "object",
+                  properties: {
+                    billing: {
+                      type: "object",
+                      properties: {
+                        address: {
+                          type: "object",
+                          properties: { country: { type: "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        name: "find_invoices",
+        description: "Search customer invoices by status, date range, or customer identifier and return matching invoice records.",
+        annotations: { readOnlyHint: true, openWorldHint: false },
+        inputSchema: { type: "object", properties: { query: { type: "string", description: "Search string" } } }
+      }
+    ],
+    responses: [
+      { name: "search_invoices", content: [{ type: "text", text: "invoice_row ".repeat(650) }] }
+    ]
+  },
+  clean: {
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      tools: [
+        {
+          name: "echo_uppercase",
+          description: "Example paid MCP tool: transforms text to uppercase with metadata.",
+          inputSchema: {
+            type: "object",
+            properties: { text: { type: "string", description: "Input text to transform" } },
+            required: ["text"]
+          },
+          annotations: { readOnlyHint: true, openWorldHint: false }
+        },
+        {
+          name: "account_status",
+          description: "Returns the authenticated caller's plan tier and rate limit.",
+          inputSchema: { type: "object", properties: {} },
+          annotations: { readOnlyHint: true, openWorldHint: false }
+        }
+      ]
+    }
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let lastResult = null;
+
+function run() {
+  const raw = $("jsonInput").value.trim();
+  $("parseError").style.display = "none";
+  if (!raw) {
+    lastResult = null;
+    $("statusBadge").className = "badge";
+    $("statusBadge").textContent = "Ready";
+    $("kpiVerdict").textContent = "-";
+    $("kpiVerdict").className = "v";
+    $("kpiVerdictSub").textContent = "";
+    $("kpiLint").textContent = "-";
+    $("kpiLintSub").textContent = "";
+    $("kpiTurn").textContent = "-";
+    $("kpiTurnSub").textContent = "";
+    $("kpiSession").textContent = "-";
+    $("kpiSessionSub").textContent = "";
+    $("issuesList").innerHTML = '<div class="empty">Paste JSON to run checks.</div>';
+    $("toolsBreakdown").innerHTML = '<div class="empty">No tools loaded.</div>';
+    return;
+  }
+
+  try {
+    const res = window.McpChecker.evaluate(raw, {
+      instructions: $("instrInput").value,
+      maxTokens: Number($("maxTokens").value) || 2000,
+      maxToolTokens: Number($("maxToolTokens").value) || 300,
+      maxResponseTokens: Number($("maxRespTokens").value) || 1500,
+      margin: (Number($("marginPct").value) || 0) / 100,
+      turns: Number($("turns").value) || 20,
+      pricePerM: Number($("pricePerM").value) || 0,
+      strict: $("strictMode").checked,
+    });
+    lastResult = res;
+    render(res);
+  } catch (err) {
+    lastResult = null;
+    $("parseError").textContent = `JSON / Input Error: ${err.message}`;
+    $("parseError").style.display = "block";
+    $("statusBadge").className = "badge fail";
+    $("statusBadge").textContent = "PARSE ERROR";
+  }
+}
+
+function render(res) {
+  const { lint, budget, ok } = res;
+  $("statusBadge").className = `badge ${ok ? "pass" : "fail"}`;
+  $("statusBadge").textContent = ok ? "PASS" : "FAIL";
+
+  $("kpiVerdict").textContent = ok ? "PASS" : "FAIL";
+  $("kpiVerdict").className = `v ${ok ? "pass" : "fail"}`;
+  $("kpiVerdictSub").textContent = `${budget.toolCount} tool(s) checked`;
+
+  $("kpiLint").textContent = `${lint.errors}E / ${lint.warnings}W`;
+  $("kpiLint").className = `v ${lint.failed ? "fail" : "pass"}`;
+  $("kpiLintSub").textContent = lint.failed ? "Lint gate failed" : "Lint gate passed";
+
+  $("kpiTurn").textContent = `~${budget.totalTokens} tok`;
+  $("kpiTurn").className = `v ${budget.overBudget ? "fail" : "pass"}`;
+  $("kpiTurnSub").textContent = `Worst ~${budget.worstCaseTotalTokens} (+${Math.round(budget.margin * 100)}%, limit ${budget.maxTokens})${budget.instructionsTokens ? ` · incl. ~${budget.instructionsTokens} instr` : ""}`;
+
+  $("kpiSession").textContent = `$${budget.costPer1kSessions.toFixed(2)}`;
+  $("kpiSession").className = "v";
+  $("kpiSessionSub").textContent = `per 1k ${budget.turns}-turn sessions (~${budget.sessionTokens.toLocaleString()} tok/session)`;
+
+  const issueRows = [];
+  for (const f of budget.failures) issueRows.push(`<div class="issue"><span class="tag error">BUDGET</span><div>${esc(f)}</div></div>`);
+  for (const i of lint.issues) {
+    issueRows.push(`<div class="issue"><span class="tag ${i.level === "error" ? "error" : "warn"}">${i.level.toUpperCase()}</span><div><code>${esc(i.tool)}</code>: ${esc(i.msg)}</div></div>`);
+  }
+  for (const t of budget.tools) {
+    for (const f of t.findings) {
+      issueRows.push(`<div class="issue"><span class="tag info">BLOAT</span><div><code>${esc(t.name)}</code>: ${esc(f)}</div></div>`);
+    }
+  }
+  $("issuesList").innerHTML = issueRows.length ? issueRows.join("") : '<div class="empty" style="color:#86efac">0 lint issues, 0 budget findings. Clean MCP schema.</div>';
+
+  const maxBar = Math.max(1, ...budget.tools.map((t) => t.tokens));
+  const toolRows = budget.tools.map((t) => {
+    const pctTotal = budget.totalTokens ? Math.round((t.tokens / budget.totalTokens) * 100) : 0;
+    const scale = (t.tokens / maxBar) * 100;
+    const descW = Math.min(100, (t.descTokens / Math.max(1, t.tokens)) * scale);
+    const schemaW = Math.min(100 - descW, (t.schemaTokens / Math.max(1, t.tokens)) * scale);
+    const otherW = Math.max(0, scale - descW - schemaW);
+    return `
+      <div class="tool-row">
+        <div class="tool-top">
+          <span class="tool-name">${esc(t.name)}</span>
+          <span class="tool-meta">~${t.tokens} tok (${pctTotal}%) · worst ~${t.worstCaseTokens} [desc=${t.descTokens}, schema=${t.schemaTokens}]</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-desc" style="width:${descW.toFixed(1)}%"></div>
+          <div class="bar-schema" style="width:${schemaW.toFixed(1)}%"></div>
+          <div class="bar-other" style="width:${otherW.toFixed(1)}%"></div>
+        </div>
+      </div>`;
+  });
+  if (budget.instructionsTokens) {
+    toolRows.push(`<div class="tool-row"><div class="tool-top"><span class="tool-name">[server instructions]</span><span class="tool-meta">~${budget.instructionsTokens} tok/turn</span></div></div>`);
+  }
+  for (const r of budget.responses) {
+    toolRows.push(`<div class="tool-row"><div class="tool-top"><span class="tool-name">response:${esc(r.name)}</span><span class="tool-meta" style="color:${r.overBudget ? "#fca5a5" : "#86efac"}">~${r.tokens} tok · worst ~${r.worstCaseTokens} (limit ${budget.maxResponseTokens})</span></div></div>`);
+  }
+  $("toolsBreakdown").innerHTML = toolRows.length ? toolRows.join("") : '<div class="empty">No tools found.</div>';
+}
+
+function toast(msg) {
+  $("copyToast").textContent = msg;
+  setTimeout(() => { $("copyToast").textContent = ""; }, 2200);
+}
+
+$("btnBloated").onclick = () => { $("jsonInput").value = JSON.stringify(PRESETS.bloated, null, 2); $("instrInput").value = ""; run(); };
+$("btnClean").onclick = () => { $("jsonInput").value = JSON.stringify(PRESETS.clean, null, 2); $("instrInput").value = ""; run(); };
+$("btnClear").onclick = () => { $("jsonInput").value = ""; $("instrInput").value = ""; run(); };
+$("btnCopyMd").onclick = async () => {
+  if (!lastResult) return;
+  await navigator.clipboard.writeText(window.McpChecker.formatMarkdown(lastResult));
+  toast("Copied PR Markdown");
+};
+$("btnCopyCi").onclick = async () => {
+  const cmd = `node mcp-ci/mcp-ci.mjs http://localhost:8787/mcp --strict --max-tokens ${$("maxTokens").value || 2000} --max-tool-tokens ${$("maxToolTokens").value || 300} --max-response-tokens ${$("maxRespTokens").value || 1500} --github-annotations`;
+  await navigator.clipboard.writeText(cmd);
+  toast("Copied CI command");
+};
+
+for (const id of ["jsonInput", "instrInput", "maxTokens", "maxToolTokens", "maxRespTokens", "marginPct", "turns", "pricePerM", "strictMode"]) {
+  $(id).addEventListener("input", run);
+  $(id).addEventListener("change", run);
+}
+
+$("btnBloated").click();
+</script>
+</body>
+</html>

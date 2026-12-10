@@ -1,0 +1,6 @@
+[
+  { "name": "search docs", "description": "Search",
+    "inputSchema": { "type": "object", "properties": { "query": { "type": "str" }, "tags": { "type": "array" } }, "required": ["q"] } },
+  { "name": "get_weather", "description": "Returns current weather for a city by name.",
+    "inputSchema": { "properties": { "city": { "type": "string", "description": "City name" } } } }
+]

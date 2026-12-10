@@ -1,0 +1,54 @@
+# Drop-in GitHub Actions workflow: diff your PR's MCP tools against a committed baseline snapshot.
+# Posts a Markdown PR comment and emits inline ::error / ::warning annotations.
+name: MCP Schema & Token Diff
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  mcp-diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Replace with your own server start + tools/list snapshot step
+      - name: Capture PR tools/list snapshot
+        run: |
+          npm start &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8787/health && break; sleep 0.5; done
+          curl -sf -X POST http://127.0.0.1:8787/mcp \
+            -H "Content-Type: application/json" \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' > pr-tools.json
+
+      - name: Run mcp-diff
+        id: diff
+        continue-on-error: true
+        run: |
+          node mcp-diff/mcp-diff.mjs mcp-baseline.json pr-tools.json \
+            --max-token-delta 200 --max-tool-delta 50 --github-annotations
+          node mcp-diff/mcp-diff.mjs mcp-baseline.json pr-tools.json \
+            --max-token-delta 200 --max-tool-delta 50 --markdown > diff.md
+
+      - name: Comment PR with diff summary
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const body = fs.readFileSync("diff.md", "utf8");
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+      - name: Enforce mcp-diff gate
+        if: steps.diff.outcome == 'failure'
+        run: exit 1

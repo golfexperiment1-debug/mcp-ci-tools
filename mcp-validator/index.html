@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP JSON-RPC &amp; Tool Schema Validator — Free Browser Tool by Fieldnote Studio</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header p { font-size: 13px; color: var(--muted); }
+    .pill {
+      font-size: 12px;
+      background: #0c4a6e;
+      color: #bae6fd;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .card-head h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    button.primary:hover { background: #0369a1; color: #fff; }
+    textarea {
+      width: 100%;
+      min-height: 310px;
+      background: #030712;
+      color: #e5e7eb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .status-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .status-ok { background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.4); color: #86efac; }
+    .status-warn { background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d; }
+    .status-err { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+    ul.checks { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    ul.checks li {
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #030712;
+      border: 1px solid var(--border);
+    }
+    .tag-ok { color: var(--ok); font-weight: 700; margin-right: 6px; }
+    .tag-warn { color: var(--warn); font-weight: 700; margin-right: 6px; }
+    .tag-err { color: var(--err); font-weight: 700; margin-right: 6px; }
+    pre {
+      background: #030712;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .cta-bar {
+      margin-top: 18px;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .cta-bar strong { font-size: 15px; display: block; }
+    .cta-bar span { font-size: 13px; color: var(--muted); }
+    .cta-link {
+      background: #22c55e;
+      color: #052e16;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    .cta-link:hover { background: #4ade80; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>MCP JSON-RPC 2.0 &amp; Tool Schema Validator</h1>
+        <p>100% client-side validator for Streamable HTTP MCP requests, tool definitions, and ready-to-run curl snippets.</p>
+      </div>
+      <span class="pill">Zero Install • Runs Locally in Browser</span>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>Input JSON Payload</h2>
+          <div class="btn-row">
+            <button onclick="loadSample('tool')">Tool Schema</button>
+            <button onclick="loadSample('call')">tools/call</button>
+            <button onclick="loadSample('init')">initialize</button>
+            <button class="primary" onclick="validate()">Validate</button>
+          </div>
+        </div>
+        <textarea id="input" spellcheck="false" oninput="validate()"></textarea>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Validation Results</h2>
+          <button onclick="copyCurl()">Copy curl</button>
+        </div>
+        <div id="status" class="status-banner status-ok">Ready</div>
+        <ul id="checks" class="checks"></ul>
+        <div class="card-head" style="margin-top: 8px;">
+          <h2>Generated Streamable HTTP curl</h2>
+        </div>
+        <pre id="curl-out"></pre>
+      </section>
+    </div>
+
+    <div class="cta-bar">
+      <div>
+        <strong>Monetizing your MCP server?</strong>
+        <span>Skip wiring Bearer API key auth, per-tier rate limits, and Stripe webhook auto-provisioning. Grab MCP LaunchKit (0-dep Node.js 20+, MIT license).</span>
+      </div>
+      <a class="cta-link" href="https://fieldnote45.gumroad.com/l/jxzzow" target="_blank" rel="noopener">Get MCP LaunchKit ($29) -></a>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLES = {
+      tool: {
+        name: "create_invoice",
+        description: "Creates a customer invoice and returns a hosted checkout URL.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            customerEmail: { type: "string", description: "Customer billing email" },
+            amountUsd: { type: "number", description: "Amount in USD" }
+          },
+          required: ["customerEmail", "amountUsd"]
+        }
+      },
+      call: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "echo_uppercase",
+          arguments: { text: "hello mcp" }
+        }
+      },
+      init: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "mcp-validator", version: "1.0.0" }
+        }
+      }
+    };
+
+    function loadSample(key) {
+      document.getElementById("input").value = JSON.stringify(SAMPLES[key], null, 2);
+      validate();
+    }
+
+    function addCheck(list, level, msg) {
+      list.push({ level, msg });
+    }
+
+    function validate() {
+      const raw = document.getElementById("input").value.trim();
+      const checks = [];
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        render(checks, "err", "Invalid JSON: " + e.message, "");
+        return;
+      }
+
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        addCheck(checks, "err", "Root value must be a JSON object.");
+        render(checks, "err", "1 error found", "");
+        return;
+      }
+
+      // Detect JSON-RPC request vs MCP Tool Definition
+      if ("jsonrpc" in parsed || "method" in parsed) {
+        addCheck(checks, parsed.jsonrpc === "2.0" ? "ok" : "err",
+          parsed.jsonrpc === "2.0" ? 'jsonrpc is "2.0"' : 'Missing or invalid "jsonrpc": "2.0"');
+        addCheck(checks, typeof parsed.method === "string" && parsed.method.length > 0 ? "ok" : "err",
+          parsed.method ? `Method: "${parsed.method}"` : 'Missing string "method" field');
+        if (parsed.method === "tools/call") {
+          const p = parsed.params || {};
+          addCheck(checks, typeof p.name === "string" && p.name ? "ok" : "err",
+            p.name ? `Calling tool "${p.name}"` : 'tools/call requires params.name (string)');
+          addCheck(checks, p.arguments && typeof p.arguments === "object" ? "ok" : "warn",
+            p.arguments ? "params.arguments object present" : "params.arguments missing (defaults to {})");
+        }
+      } else if ("inputSchema" in parsed || "name" in parsed) {
+        const validName = typeof parsed.name === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(parsed.name);
+        addCheck(checks, validName ? "ok" : "err",
+          validName ? `Tool name "${parsed.name}" matches MCP pattern` : "Tool name should match ^[a-zA-Z0-9_-]{1,64}$");
+        addCheck(checks, typeof parsed.description === "string" && parsed.description.length >= 12 ? "ok" : "warn",
+          parsed.description && parsed.description.length >= 12 ? "Clear tool description present" : "Add a descriptive tool description (>=12 chars) so LLMs pick it accurately");
+
+        const schema = parsed.inputSchema;
+        if (!schema || typeof schema !== "object") {
+          addCheck(checks, "err", "Missing inputSchema object");
+        } else {
+          addCheck(checks, schema.type === "object" ? "ok" : "err",
+            schema.type === "object" ? 'inputSchema.type is "object"' : 'MCP requires inputSchema.type to be "object"');
+          const props = schema.properties && typeof schema.properties === "object" ? Object.keys(schema.properties) : [];
+          addCheck(checks, props.length > 0 ? "ok" : "warn",
+            props.length > 0 ? `${props.length} property field(s): ${props.join(", ")}` : "No inputSchema.properties defined");
+          if (Array.isArray(schema.required)) {
+            const unknown = schema.required.filter((r) => !props.includes(r));
+            addCheck(checks, unknown.length === 0 ? "ok" : "err",
+              unknown.length === 0 ? "All required fields exist in properties" : `Unknown required field(s): ${unknown.join(", ")}`);
+          }
+        }
+      } else {
+        addCheck(checks, "warn", 'Unrecognized shape: include "jsonrpc"/"method" (request) or "name"/"inputSchema" (tool definition).');
+      }
+
+      const rpcPayload = ("jsonrpc" in parsed)
+        ? parsed
+        : {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: parsed.name || "my_tool", arguments: {} }
+          };
+
+      const curl = `curl -X POST https://your-mcp-server.example.com/mcp \\\n  -H "Authorization: Bearer mcp_live_YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(rpcPayload)}'`;
+
+      const errs = checks.filter((c) => c.level === "err").length;
+      const warns = checks.filter((c) => c.level === "warn").length;
+      const state = errs > 0 ? "err" : warns > 0 ? "warn" : "ok";
+      const summary = errs > 0
+        ? `${errs} error(s), ${warns} warning(s)`
+        : warns > 0 ? `Valid with ${warns} warning(s)` : "All MCP checks passed";
+
+      render(checks, state, summary, curl);
+    }
+
+    function render(checks, state, summary, curl) {
+      const statusEl = document.getElementById("status");
+      statusEl.className = `status-banner status-${state}`;
+      statusEl.textContent = summary;
+      document.getElementById("checks").innerHTML = checks.map((c) => {
+        const tag = c.level === "ok" ? "PASS" : c.level === "warn" ? "WARN" : "FAIL";
+        return `<li><span class="tag-${c.level}">[${tag}]</span>${c.msg}</li>`;
+      }).join("");
+      document.getElementById("curl-out").textContent = curl || "// Fix JSON syntax to generate curl command";
+    }
+
+    function copyCurl() {
+      const txt = document.getElementById("curl-out").textContent;
+      navigator.clipboard?.writeText(txt);
+    }
+
+    loadSample("tool");
+  </script>
+</body>
+</html>

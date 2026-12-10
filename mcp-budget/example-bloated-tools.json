@@ -1,0 +1,60 @@
+{
+  "tools": [
+    {
+      "name": "search_invoices",
+      "description": "Search and filter customer invoices across all workspaces, billing cycles, currencies, and tax jurisdictions. Use this tool whenever the user asks about revenue, unpaid bills, overdue balances, Stripe payouts, credit memos, refunds, or historical invoice line items. Do not use this tool to modify or void invoices; use update_invoice instead. Returns paginated JSON records sorted by created_at descending.",
+      "annotations": { "readOnlyHint": true },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 currency code",
+            "enum": [
+              "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "JPY", "CNY", "HKD", "SGD",
+              "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "BGN", "TRY",
+              "INR", "MYR", "THB", "IDR", "PHP", "VND", "KRW", "TWD", "BRL", "MXN"
+            ]
+          },
+          "filter": {
+            "type": "object",
+            "title": "Filter",
+            "description": "Nested query filter tree",
+            "properties": {
+              "group": {
+                "type": "object",
+                "properties": {
+                  "clause": {
+                    "type": "object",
+                    "properties": {
+                      "condition": {
+                        "type": "object",
+                        "properties": {
+                          "field": { "type": "string", "description": "Field name" },
+                          "value": { "type": "string", "description": "Field value" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "get_invoice",
+      "description": "Fetch a single invoice by ID.",
+      "annotations": { "readOnlyHint": true },
+      "inputSchema": {
+        "type": "object",
+        "required": ["invoice_id"],
+        "properties": {
+          "invoice_id": { "type": "string", "description": "Invoice identifier (inv_...)" }
+        }
+      }
+    }
+  ]
+}
